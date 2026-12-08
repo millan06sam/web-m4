@@ -1,8 +1,14 @@
-import { userListSchema } from "../schemas/member.js";
+import { userSchema } from "../schemas/member.js";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
-export async function getUsers() {
+// Demo only: breaks the first member's email to prove validation catches it
+function corruptFirstMember(users) {
+  const [first, ...rest] = users;
+  return [{ ...first, email: "not-an-email" }, ...rest];
+}
+
+export async function getUsers(simulateCorrupt) {
   const response = await fetch(`${API_URL}/users`);
 
   if (!response.ok) {
@@ -10,13 +16,16 @@ export async function getUsers() {
   }
 
   const json = await response.json();
-  const result = userListSchema.safeParse(json);
 
-  if (!result.success) {
-    throw new Error("The server sent member data in an unexpected format");
+  if (!Array.isArray(json)) {
+    throw new Error("The server did not send a list of members");
   }
 
-  return result.data;
+  const users = simulateCorrupt ? corruptFirstMember(json) : json;
+  const results = users.map((user) => userSchema.safeParse(user));
+  const members = results.filter((result) => result.success).map((result) => result.data);
+
+  return { members, rejectedCount: results.length - members.length };
 }
 
 export async function createUser(formData) {

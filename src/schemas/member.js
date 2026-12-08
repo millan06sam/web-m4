@@ -35,5 +35,3 @@ export const userSchema = z.object({
   username: z.string(),
   email: z.email(),
 });
-
-export const userListSchema = z.array(userSchema);
